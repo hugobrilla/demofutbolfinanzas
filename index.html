@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copa Mundial de Máster Financieros - DEMO</title>
+    <style>
+        :root {
+            --stadium-green: #047857;
+            --neon-blue: #06b6d4;
+            --neon-pink: #f43f5e;
+            --neon-yellow: #eab308;
+            --dark-bg: #090514;
+            --card-bg: #130b2b;
+            --green-glow: #00ff66;
+        }
+
+        body {
+            font-family: 'Impact', 'Segoe UI', sans-serif;
+            background-color: var(--dark-bg);
+            color: #ffffff;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            overflow: hidden;
+            border: 4px solid var(--neon-blue);
+            box-shadow: 0 0 40px rgba(6, 182, 212, 0.4);
+        }
+
+        /* Pantallas */
+        .screen { display: none; padding: 25px; box-sizing: border-box; }
+        .screen.active { display: flex; flex-direction: column; }
+
+        /* Títulos y Tipografías */
+        h1 {
+            font-size: 2.8rem;
+            text-align: center;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 15px rgba(234, 179, 8, 0.6), 3px 3px 0px #000;
+            margin-top: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            font-family: sans-serif;
+            text-align: center;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            margin-bottom: 30px;
+        }
+
+        /* Botones de menú */
+        .btn-menu {
+            background: linear-gradient(135deg, var(--neon-pink), #be123c);
+            color: white;
+            border: 3px solid #ffffff;
+            padding: 15px 30px;
+            font-size: 1.4rem;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: 0 5px 15px rgba(244, 63, 94, 0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+            margin: 15px auto;
+            display: block;
+        }
+        .btn-menu:hover { transform: scale(1.05); box-shadow: 0 0 25px var(--neon-pink); }
+
+        /* Mapa de Partidos */
+        .map-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .map-node {
+            background: #1e1145;
+            border: 2px solid #3b2285;
+            border-radius: 14px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+        }
+        .map-node.active { border-color: var(--neon-blue); background: #16224f; box-shadow: 0 0 15px rgba(6,182,212,0.3); }
+        .map-node.completed { border-color: var(--neon-yellow); background: #232230; }
+        .map-node.completed .status-badge { color: var(--neon-yellow); }
+        .node-title { font-size: 1.2rem; text-transform: uppercase; }
+        .status-badge { font-family: monospace; font-weight: bold; }
+
+        /* Marcador de Partido */
+        .scoreboard {
+            background: #000000;
+            border: 3px solid #221545;
+            border-radius: 12px;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            box-shadow: inset 0 0 15px rgba(255,255,255,0.1);
+        }
+        .score-team { text-align: center; }
+        .score-number { font-size: 2.2rem; color: #00ff66; text-shadow: 0 0 10px rgba(0,255,102,0.6); font-weight: bold; }
+        .score-number.cpu { color: var(--neon-pink); text-shadow: 0 0 10px rgba(244,63,94,0.6); font-weight: bold; }
+
+        /* Datos de Tiempo */
+        .match-meta { text-align: center; background: #1a0f3c; padding: 5px 15px; border-radius: 20px; font-size: 0.9rem; color: var(--neon-yellow); border: 1px solid #3b2285;}
+
+        /* Campo de juego */
+        .pitch {
+            background: var(--stadium-green);
+            background-image: linear-gradient(to right, #047857 50%, #059669 50%);
+            background-size: 80px 100%;
+            height: 120px;
+            margin: 20px 0;
+            border-radius: 12px;
+            position: relative;
+            border: 3px solid #ffffff;
+            overflow: hidden;
+        }
+        .pitch-line { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.3); left: 50%; }
+        .ball {
+            position: absolute; width: 30px; height: 30px; background: #ffffff; border-radius: 50%;
+            top: calc(50% - 15px); left: 50%; transform: translate(-50%, -50%);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.25);
+            display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .ball.player-mode { box-shadow: 0 0 20px var(--neon-blue), 0 5px 5px rgba(0,0,0,0.4); }
+        .ball.cpu-mode { box-shadow: 0 0 20px var(--neon-pink), 0 5px 5px rgba(0,0,0,0.4); }
+
+        /* Bloque de Contenidos Interactivos */
+        .quiz-box { background: #160e33; border-radius: 16px; padding: 20px; border: 2px solid #2e1b66; min-height: 220px; display: flex; flex-direction: column; justify-content: space-between; }
+        .question { font-family: sans-serif; font-size: 1.15rem; line-height: 1.4; font-weight: bold; margin-bottom: 15px; color: #f1f5f9; }
+        .answers-grid { display: flex; flex-direction: column; gap: 10px; }
+        .answer-btn {
+            background: #251654; border: 2px solid #3b2285; color: white; padding: 12px 15px;
+            border-radius: 8px; cursor: pointer; font-family: sans-serif; text-align: left; font-size: 0.95rem;
+            transition: background 0.2s;
+        }
+        .answer-btn:hover { background: #3b2285; border-color: var(--neon-blue); }
+
+        /* TERMÓMETRO */
+        .meter-container {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 10px 0;
+        }
+        .meter-title {
+            color: var(--neon-yellow);
+            font-size: 1.4rem;
+            text-shadow: 2px 2px 0px #000;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+        .meter-track {
+            width: 100%;
+            height: 35px;
+            background: #1e1b4b;
+            border-radius: 10px;
+            position: relative;
+            border: 3px solid #ffffff;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+        }
+        .green-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 25%;
+            left: 55%;
+            background: linear-gradient(to bottom, #00ff66, #059669);
+            box-shadow: 0 0 15px var(--green-glow);
+        }
+        .meter-pointer {
+            position: absolute;
+            top: -2px;
+            bottom: -2px;
+            width: 8px;
+            background: #ffffff;
+            border: 1px solid #000;
+            box-shadow: 0 0 12px #ffffff, 0 0 4px #000;
+            left: 0%;
+        }
+        .btn-shoot {
+            background: linear-gradient(135deg, #eab308, #ca8a04);
+            color: black;
+            border: 2px solid white;
+            padding: 12px 35px;
+            font-size: 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-family: 'Impact', sans-serif;
+            text-transform: uppercase;
+            width: 100%;
+            box-shadow: 0 4px 10px rgba(234,179,8,0.4);
+        }
+
+        /* MINIJUEGO ARQUERO */
+        .arquero-arc {
+            border: 5px dashed #ffffff;
+            border-bottom: none;
+            height: 140px;
+            width: 90%;
+            margin: 20px auto;
+            position: relative;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px 8px 0 0;
+        }
+        .zone-indicator {
+            position: absolute;
+            bottom: 10px;
+            font-size: 1.1rem;
+            background: rgba(0,0,0,0.6);
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Pizarra Táctica */
+        .coach-board {
+            background: #064e3b;
+            border: 6px dashed #ffffff;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+        }
+        .coach-title {
+            color: var(--neon-yellow);
+            font-size: 2rem;
+            text-align: center;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 0px #000;
+        }
+        .coach-text { font-family: sans-serif; font-size: 1.1rem; line-height: 1.5; color: #e2e8f0; margin-bottom: 15px; }
+        .badge-correct { background: #10b981; color: #000; padding: 4px 8px; border-radius: 4px; font-weight: bold; display: inline-block; margin-bottom: 10px; font-family: sans-serif; font-size: 0.9rem;}
+
+        /* PANTALLA PROMOCIONAL CLIENTES */
+        .promo-container {
+            background: linear-gradient(145deg, #180d3d, #0d0624);
+            border: 3px solid var(--neon-blue);
+            border-radius: 18px;
+            padding: 20px;
+            font-family: sans-serif;
+            box-shadow: 0 0 25px rgba(6, 182, 212, 0.2);
+        }
+        .promo-heading {
+            font-family: 'Impact', sans-serif;
+            color: var(--neon-yellow);
+            font-size: 2.2rem;
+            text-align: center;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+        .promo-feature-list {
+            margin: 15px 0;
+            padding-left: 20px;
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+        .promo-feature-list li { margin-bottom: 8px; }
+        .contact-box {
+            background: #0c071f;
+            border: 2px solid var(--neon-pink);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .contact-box p { margin: 6px 0; font-size: 1.05rem; }
+
+        /* ANIMACIONES GOL */
+        @keyframes flashGoal {
+            0% { background-color: #130b2b; }
+            50% { background-color: #1e3a8a; }
+            100% { background-color: #047857; }
+        }
+        .anim-cel-player { animation: flashGoal 0.4s infinite alternate; }
+        
+        @keyframes flashCpu {
+            0% { background-color: #130b2b; }
+            50% { background-color: #881337; }
+            100% { background-color: #4c0519; }
+        }
+        .anim-cel-cpu { animation: flashCpu 0.4s infinite alternate; }
+
+        .disabled { pointer-events: none; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-game-wrapper">
+    
+    <div id="scr-start" class="screen active">
+        <h1>Copa Mundial De<br><span style="color:var(--neon-blue)">Master Financieros</span></h1>
+        <p class="subtitle">Gana los partidos del torneo para coronarte campeón.<br><b style="color:var(--neon-pink)">[VERSIÓN DEMO]</b></p>
+        <div style="text-align:center; font-size: 4rem; margin: 10px 0;">🏆⚽</div>
+        <button class="btn-menu" onclick="cambiarPantalla('scr-map')">Ver Mapa del Torneo</button>
+    </div>
+
+    <div id="scr-map" class="screen">
+        <h1>Mapa del Torneo</h1>
+        <p class="subtitle" style="margin-bottom:15px;">Camino hacia la Copa de Oro. Demuestra tus conocimientos.</p>
+        <div class="map-grid" id="map-container"></div>
+        <button class="btn-menu" id="btn-play-match" onclick="iniciarPartido()">Jugar Siguiente Partido</button>
+    </div>
+
+    <div id="scr-game" class="screen">
+        <div class="scoreboard">
+            <div class="score-team">
+                <div style="font-size:0.7rem; color:#aaa;">TU SELECCIÓN</div>
+                <div id="goals-player" class="score-number">0</div>
+            </div>
+            <div style="text-align:center;">
+                <div id="match-title-display" style="font-size:0.8rem; color:var(--neon-blue); margin-bottom:4px;">FASE DE GRUPOS</div>
+                <div class="match-meta" id="match-time-display">1T - JUGADA 1/7</div>
+            </div>
+            <div class="score-team">
+                <div style="text-align:right; font-size:0.7rem; color:#aaa;">RIVAL (CPU)</div>
+                <div id="goals-cpu" class="score-number cpu">0</div>
+            </div>
+        </div>
+
+        <div class="pitch">
+            <div class="pitch-line"></div>
+            <div id="game-ball" class="ball player-mode">⚽</div>
+        </div>
+
+        <div class="quiz-box">
+            <div id="trivia-section" style="width:100%; display:flex; flex-direction:column; justify-content:space-between; height:100%;">
+                <div id="game-question" class="question">Cargando jugada...</div>
+                <div id="game-answers" class="answers-grid"></div>
+            </div>
+
+            <div id="meter-section" class="meter-container">
+                <div class="meter-title">💥 ¡ZONA DE TIRO! ¡PATEA EN LO VERDE!</div>
+                <div class="meter-track">
+                    <div class="green-zone"></div>
+                    <div id="meter-pointer" class="meter-pointer"></div>
+                </div>
+                <button class="btn-shoot" onclick="ejecutarDisparoArco()">¡DISPARAR! ⚽</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scr-keeper" class="screen">
+        <h1 style="color:var(--neon-pink)">🛡️ ¡MINIJUEGO DE ARQUERO!</h1>
+        <p class="subtitle" style="margin-bottom:10px;">¡El rival eludió la zaga y va a fusilar! Elige rápido dónde volar para atajar.</p>
+        
+        <div class="arquero-arc">
+            <div class="zone-indicator" style="left:10%; top:40%;">IZQUIERDA 👈</div>
+            <div class="zone-indicator" style="left:calc(50% - 35px); top:40%;">CENTRO 🎯</div>
+            <div class="zone-indicator" style="right:10%; top:40%;">DERECHA 👉</div>
+            <div id="keeper-ball" style="position: absolute; bottom:-10px; left:calc(50% - 15px); font-size:2rem;">⚽</div>
+        </div>
+
+        <div style="display:flex; gap:10px; width:100%; margin-top:10px;">
+            <button class="btn-menu" style="margin:0; flex:1; font-size:1.1rem; background:#251654;" onclick="ejecutarAtajada(0)">Izquierda</button>
+            <button class="btn-menu" style="margin:0; flex:1; font-size:1.1rem; background:#251654;" onclick="ejecutarAtajada(1)">Centro</button>
+            <button class="btn-menu" style="margin:0; flex:1; font-size:1.1rem; background:#251654;" onclick="ejecutarAtajada(2)">Derecha</button>
+        </div>
+    </div>
+
+    <div id="scr-celebration" class="screen">
+        <h1 id="cel-title" style="font-size:4rem; text-shadow:3px 3px 0px #000; text-align:center;">¡GOOOOOL!</h1>
+        <p class="subtitle" id="cel-subtitle" style="font-size:1.4rem; font-weight:bold;"></p>
+        <div id="cel-graphic" style="font-size:6rem; text-align:center; margin:20px 0; filter:drop-shadow(0 0 10px #fff)">RUN</div>
+        <button class="btn-menu" id="btn-cel-continue" style="background:var(--neon-yellow); color:#000;">Continuar</button>
+    </div>
+
+    <div id="scr-coach" class="screen">
+        <div class="coach-board">
+            <div class="coach-title">📋 TÁCTICA DEL COACH</div>
+            <div id="coach-status-outcome" style="font-family:sans-serif; font-weight:bold; color:var(--neon-pink); margin-bottom:10px;">¡ERROR EN LA JUGADA TÁCTICA!</div>
+            <div class="badge-correct">LA RESPUESTA CORRECTA ERA:</div>
+            <div id="coach-correct-ans" class="coach-text" style="font-weight: bold; color: #6ee7b7;"></div>
+            <hr style="border:1px dashed rgba(255,255,255,0.2); margin:15px 0;">
+            <div style="font-family:sans-serif; font-weight:bold; color:var(--neon-yellow); font-size:0.9rem; margin-bottom:5px;">ANÁLISIS DE PIZARRA:</div>
+            <div id="coach-explanation" class="coach-text"></div>
+        </div>
+        <button class="btn-menu" onclick="cerrarPizarraCoach()">Regresar al Campo</button>
+    </div>
+
+    <div id="scr-meta" class="screen">
+        <h1 id="meta-title">FIN DEL PRIMER TIEMPO</h1>
+        <p class="subtitle" id="meta-desc">El árbitro pita. Momento de reordenar la estrategia.</p>
+        <div class="scoreboard" style="max-width:300px; margin: 0 auto 20px auto;">
+            <div class="score-number" id="meta-p-score">0</div>
+            <div style="color:#aaa;">VS</div>
+            <div class="score-number cpu" id="meta-c-score">0</div>
+        </div>
+        <button class="btn-menu" id="btn-meta-action" onclick="continuarFaseTorneo()">Continuar</button>
+    </div>
+
+    <div id="scr-gameover" class="screen">
+        <h1 style="color:var(--neon-pink); font-size:3.8rem; text-shadow:0 0 20px rgba(244,63,94,0.8);">GAME OVER</h1>
+        <p class="subtitle" style="font-size:1.2rem; color:#f8fafc;">¡Tu selección ha quedado eliminada del certamen mundialista!</p>
+        <div style="text-align:center; font-size:6rem; margin:20px 0;">💔📉🧱</div>
+        <p style="font-family:sans-serif; text-align:center; color:#94a3b8; padding:0 20px; font-size:0.95rem;">Las malas decisiones en tu estrategia financiera y tus reflejos en el arco mermaron el rendimiento.</p>
+        <button class="btn-menu" onclick="regresarAlMenuPrincipal()">Reintentar Partido 1</button>
+    </div>
+
+    <div id="scr-demo-end" class="screen">
+        <div class="promo-container">
+            <div class="promo-heading">¡Gracias por jugar la Demo!</div>
+            <p style="font-size:1.1rem; color:#6ee7b7; text-align:center; font-weight:bold; margin-bottom:20px;">
+                Juego hecho por: Hugo Ernesto Martínez Granados
+            </p>
+            <p style="color:#cbd5e1; font-size:1rem; text-align:justify;">
+                ¡Úsalo para tus clientes y empleados y comienza una cultura de educación financiera para ellos y sus familias!
+            </p>
+            
+            <ul class="promo-feature-list">
+                <li><b>Más de 300 situaciones</b> reales a resolver en el juego completo.</li>
+                <li>Conceptos clave: <b>Uso inteligente del dinero, ahorro, inversión, tarjetas de crédito, presupuestos</b>, y más.</li>
+                <li><b>Aprendizaje inmersivo</b> enmarcado bajo la emoción del Mundial de Fútbol.</li>
+                <li><b>Minijuegos dinámicos</b> (tiros libres y atajadas) que añaden jugabilidad y diversión.</li>
+                <li>Plataforma disponible de forma digital las <b>24 horas</b>.</li>
+            </ul>
+
+            <div class="contact-box">
+                <p style="color:var(--neon-yellow); font-weight:bold; font-size:1.2rem; margin-bottom:10px;">💬 ¡ADQUIERE LA VERSIÓN COMPLETA!</p>
+                <p>📱 <b>Celular:</b> 72271475</p>
+                <p>📧 <b>Correo:</b> hmartinez.sv@gmail.com</p>
+            </div>
+        </div>
+        <button class="btn-menu" style="background:linear-gradient(135deg, var(--neon-blue), #0369a1);" onclick="regresarAlMenuPrincipal()">Reiniciar Demo</button>
+    </div>
+
+</div>
+
+<script>
+    const Sound = {
+        ctx: null,
+        init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+        play(f, t, d, v=0.2) {
+            try {
+                this.init(); let o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                o.type = t; o.frequency.setValueAtTime(f, this.ctx.currentTime);
+                g.gain.setValueAtTime(v, this.ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + d);
+                o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + d);
+            } catch(e) {}
+        },
+        pass() { this.play(650, 'sine', 0.1); },
+        steal() { this.play(900, 'triangle', 0.08); },
+        whistle() { this.play(1600, 'square', 0.15, 0.2); setTimeout(()=>this.play(1600, 'square', 0.3, 0.2), 100); },
+        error() { this.play(220, 'sawtooth', 0.35); },
+        save() { this.play(440, 'sine', 0.25); setTimeout(()=>this.play(554, 'sine', 0.2), 80); }
+    };
+
+    // Banco de preguntas integrado
+    const bancoPreguntas = [
+        { p: "¿Siempre que te lo pidan acepta ser fiador?", o: ["Verdadero", "Falso", "Depende del clima", "Solo si es divertido"], c: 1, e: "Ser fiador puede traer problemas si la otra persona no paga la deuda." },
+        { p: "¿Ser fiador es una mala idea?", o: ["Sí", "No", "A veces los domingos", "Solo con amigos"], c: 0, e: "Ser fiador puede afectar tus finanzas si la otra persona no cumple." },
+        { p: "Efectuar solamente pagos mínimos es una señal de buen uso del crédito.", o: ["Verdadero", "Falso", "Solo en vacaciones", "Depende del banco"], c: 1, e: "Pagar solo el mínimo hace crecer la deuda y los intereses." },
+        { p: "Pagar tardíamente hipotecas y préstamos es una señal de buen uso del crédito.", o: ["Verdadero", "Falso", "Solo una vez", "Depende del salario"], c: 1, e: "Pagar tarde afecta tu historial crediticio." },
+        { p: "Usar el dinero de un prestamista para pagar a otro es una señal de buen uso del crédito.", o: ["Verdadero", "Falso", "Solo si es poco dinero", "Siempre ayuda"], c: 1, e: "Esto puede hacer que las deudas crezcan más." },
+        { p: "Usar adelantos de sueldo para pagar gastos diarios es una señal de buen uso del crédito.", o: ["Verdadero", "Falso", "Solo en cumpleaños", "Siempre es recomendado"], c: 1, e: "Depender de adelantos puede crear problemas financieros." },
+        { p: "Solicitar nuevas tarjetas porque llegaste al límite de las actuales es una señal de buen uso del crédito.", o: ["Verdadero", "Falso", "Solo si son de colores", "Siempre ayuda"], c: 1, e: "Tener demasiadas tarjetas puede aumentar las deudas." },
+        { p: "Quedarse sin dinero a medio mes es una señal de buen control del dinero.", o: ["Verdadero", "Falso", "Solo en vacaciones", "Depende del clima"], c: 1, e: "Gastar demasiado rápido muestra falta de control del dinero." },
+        { p: "Para ahorrar separa el 1 % mensual de tu salario y ahórralo.", o: ["Verdadero", "Falso", "Solo si sobra dinero", "Nunca ahorres"], c: 0, e: "Ahorrar aunque sea un poco ayuda a crear buenos hábitos." },
+        { p: "Para ahorrar nunca tomes en cuenta a tu familia.", o: ["Verdadero", "Falso", "Solo en fiestas", "Depende del banco"], c: 1, e: "La familia puede ayudarte a organizar mejor el dinero." },
+        { p: "Si vas a recibir dinero extra como aguinaldo, ¡gástalo todo!", o: ["Verdadero", "Falso", "Solo en videojuegos", "Siempre en ropa"], c: 1, e: "Es mejor ahorrar o usar parte del dinero de forma inteligente." },
+        { p: "Es importante no enseñarles a tus hijos el valor del dinero.", o: ["Verdadero", "Falso", "Solo en vacaciones", "Solo a los adultos"], c: 1, e: "Los niños deben aprender desde pequeños a manejar dinero." },
+        { p: "Es importante no enseñar a tus hijos el hábito del ahorro.", o: ["Verdadero", "Falso", "Solo si tienen alcancía", "Solo en diciembre"], c: 1, e: "Aprender a ahorrar desde joven ayuda mucho en el futuro." },
+        { p: "Las deudas se pagan solas.", o: ["Verdadero", "Falso", "Solo las pequeñas", "Solo con suerte"], c: 1, e: "Las deudas deben pagarse con organización y responsabilidad." },
+        { p: "Cuando tienes deudas es importante no negarlas.", o: ["Verdadero", "Falso", "Solo si son grandes", "Nunca revisar"], c: 0, e: "Reconocer las deudas es el primer paso para solucionarlas." },
+        { p: "¿Tienes problemas de deuda si te atrasas en pagar las cuentas?", o: ["Sí", "No", "Solo en enero", "Solo con tarjetas"], c: 0, e: "Atrasarse en pagos es señal de dificultades financieras." },
+        { p: "¿Tienes problemas de deuda si te sientes frustrado cuando pagas tus deudas?", o: ["Sí", "No", "Solo algunos días", "Solo si debes mucho"], c: 0, e: "Sentirse muy preocupado por las deudas puede indicar problemas financieros." },
+        { p: "Es importante saber cuánto es realmente lo que se debe.", o: ["Verdadero", "Falso", "Solo en bancos", "Nunca revisar"], c: 0, e: "Saber cuánto debes ayuda a hacer un plan para pagar." },
+        { p: "Para empezar a pagar mis deudas lo primero es hacer un plan.", o: ["Verdadero", "Falso", "Solo pedir prestado", "Ignorar las cuentas"], c: 0, e: "Un plan ayuda a organizar mejor tus pagos." },
+        { p: "Recortar gastos es una buena forma de salir de deudas.", o: ["Verdadero", "Falso", "Solo en comida", "Nunca funciona"], c: 0, e: "Gastar menos permite usar más dinero para pagar deudas." },
+        { p: "Para salir de deudas es importante evitar compras innecesarias.", o: ["Verdadero", "Falso", "Solo en vacaciones", "Solo en ropa"], c: 0, e: "Comprar solo lo necesario ayuda a ahorrar dinero." },
+        { p: "Para salir de deudas es importante tener ingresos residuales (ej: alquiler de una casa o cuarto, hacer un libro, invertir).", o: ["Verdadero", "Falso", "Solo en verano", "Nunca ayudan"], c: 0, e: "Tener ingresos extra puede ayudarte a pagar más rápido." },
+        { p: "Los ingresos residuales te ayudarán a salir de deudas.", o: ["Verdadero", "Falso", "Solo si son regalos", "Solo con suerte"], c: 0, e: "Más ingresos significan más oportunidades para pagar." },
+        { p: "No es necesario un plan para salir de deudas.", o: ["Verdadero", "Falso", "Solo con tarjetas", "Solo en bancos"], c: 1, e: "Un plan es importante para ordenar tus pagos." },
+        { p: "Nunca pongas atención a tus deudas.", o: ["Verdadero", "Falso", "Solo si son pequeñas", "Solo una vez al año"], c: 1, e: "Revisar tus deudas ayuda a evitar problemas mayores." },
+        { p: "¿Qué es la ley de la cosecha?", o: ["Cosecho lo que siembro.", "Cosecho lo que no siembro.", "El dinero aparece solo.", "Todo crece sin esfuerzo."], c: 0, e: "Las acciones que haces hoy producen resultados en el futuro." },
+        { p: "¿Qué es el ingreso lineal?", o: ["Cambio tiempo por dinero.", "Se da en línea recta.", "Dinero que aparece solo.", "Dinero mágico."], c: 0, e: "En el ingreso lineal debes trabajar usando tu tiempo para ganar dinero." },
+        { p: "¿En qué tipo de ingreso cambiamos tiempo por dinero?", o: ["Lineal.", "Residual.", "Automático.", "Fantasma."], c: 0, e: "En el ingreso lineal necesitas trabajar para recibir pago." },
+        { p: "¿Qué ingreso está limitado por el tiempo?", o: ["Lineal.", "Residual.", "Infinito.", "Automático."], c: 0, e: "Solo puedes trabajar cierta cantidad de horas al día." },
+        { p: "¿El sueldo de un profesor es un ejemplo de ingreso?", o: ["Lineal.", "Residual.", "Mágico.", "Automático."], c: 0, e: "El profesor necesita trabajar para recibir su salario." },
+        { p: "¿El sueldo de un empleado es un?", o: ["Lineal.", "Residual.", "Invisible.", "Automático."], c: 0, e: "El empleado cambia tiempo y trabajo por dinero." },
+        { p: "¿El sueldo de un mecánico es un ejemplo de ingreso?", o: ["Lineal.", "Residual.", "Automático.", "Virtual."], c: 0, e: "El mecánico necesita trabajar para ganar dinero." },
+        { p: "Para mejorar tu economía familiar puedes ahorrar energía eléctrica.", o: ["Verdadero.", "Falso.", "Nunca.", "Solo en vacaciones."], c: 0, e: "Gastar menos electricidad ayuda a ahorrar dinero." },
+        { p: "Para mejorar tu economía familiar puedes comprometer a la familia con el ahorro.", o: ["Verdadero.", "Falso.", "Nunca.", "Solo los padres."], c: 0, e: "Cuando toda la familia ahorra, es más fácil lograr metas financieras." }
+    ];
+
+    // Configuración estructural para la Demo (Solo expone visualmente los demás, pero están bloqueados)
+    const partidosTorneo = [
+        { id: 1, nombre: "Fase de Grupos (DEMO)", rival: "Arabia Financiera", completado: false, preguntasPorTiempo: 7 },
+        { id: 2, nombre: "Octavos de Final", rival: "🔒 Bloqueado en Demo", completado: false, preguntasPorTiempo: 10 },
+        { id: 3, nombre: "Cuartos de Final", rival: "🔒 Bloqueado en Demo", completado: false, preguntasPorTiempo: 12 },
+        { id: 4, nombre: "Semifinal Mundial", rival: "🔒 Bloqueado en Demo", completado: false, preguntasPorTiempo: 15 },
+        { id: 5, nombre: "Gran Final de la Copa", rival: "🔒 Bloqueado en Demo", completado: false, preguntasPorTiempo: 20 }
+    ];
+
+    let juego = {
+        partidoActualIdx: 0,
+        tiempoActual: 1, 
+        jugadaActual: 1, 
+        golesJugador: 0,
+        golesCpu: 0,
+        posicionBalon: 1, 
+        tieneBalon: true,
+        preguntaVigente: null
+    };
+
+    let meterAnimId = null;
+    let meterPos = 0;
+    let meterDirection = 1;
+    const meterSpeed = 3.0; 
+    let alCerrarCelebracionFn = null;
+
+    function renderizarMapa() {
+        const container = document.getElementById('map-container');
+        if (!container) return;
+        container.innerHTML = "";
+        
+        partidosTorneo.forEach((partido, index) => {
+            let claseNode = "map-node";
+            let statusText = "BLOQUEADO 🔒";
+            
+            if (index === 0 && juego.partidoActualIdx === 0 && !partido.completado) { 
+                claseNode += " active"; 
+                statusText = "¡JUGAR DEMO! 🏃‍♂️"; 
+            } else if (index === 0 && partido.completado) { 
+                claseNode += " completed"; 
+                statusText = "COMPLETADO ⭐"; 
+            }
+
+            container.innerHTML += `
+                <div class="${claseNode}">
+                    <div>
+                        <div class="node-title">${partido.nombre}</div>
+                        <div style="font-size:0.8rem; color:#aaa; font-family:sans-serif;">Rival: ${partido.rival}</div>
+                    </div>
+                    <div class="status-badge">${statusText}</div>
+                </div>
+            `;
+        });
+
+        const btnPlay = document.getElementById('btn-play-match');
+        if (btnPlay) {
+            if (partidosTorneo[0].completado) {
+                btnPlay.innerText = "VER PROPUESTA COMERCIAL 💼";
+                btnPlay.onclick = () => { cambiarPantalla('scr-demo-end'); };
+            } else {
+                btnPlay.innerText = "Iniciar Partido 1 (Demo)";
+                btnPlay.onclick = () => { iniciarPartido(); };
+            }
+        }
+    }
+
+    function cambiarPantalla(idPantalla) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const elContainer = document.getElementById('main-game-wrapper');
+        
+        if (elContainer) elContainer.className = "container";
+        const targetScreen = document.getElementById(idPantalla);
+        if (targetScreen) targetScreen.classList.add('active');
+        
+        if (idPantalla === 'scr-map') renderizarMapa();
+    }
+
+    function iniciarPartido() {
+        juego.tiempoActual = 1; juego.jugadaActual = 1; juego.golesJugador = 0; juego.golesCpu = 0;
+        juego.posicionBalon = 1; juego.tieneBalon = true;
+
+        const titleDisplay = document.getElementById('match-title-display');
+        if (titleDisplay) titleDisplay.innerText = partidosTorneo[0].nombre;
+        ejecutarCicloJugada();
+    }
+
+    function actualizarGraficosCampo() {
+        const totalPreguntas = partidosTorneo[0].preguntasPorTiempo;
+        document.getElementById('goals-player').innerText = juego.golesJugador;
+        document.getElementById('goals-cpu').innerText = juego.golesCpu;
+        document.getElementById('match-time-display').innerText = `${juego.tiempoActual}T - JUGADA ${juego.jugadaActual}/${totalPreguntas}`;
+
+        const elBall = document.getElementById('game-ball');
+        const posicionesX = ["20%", "50%", "80%"];
+        
+        if (elBall) {
+            if (juego.tieneBalon) {
+                elBall.style.left = posicionesX[juego.posicionBalon]; elBall.className = "ball player-mode";
+            } else {
+                elBall.style.left = posicionesX[2 - juego.posicionBalon]; elBall.className = "ball cpu-mode";
+            }
+        }
+    }
+
+    function ejecutarCicloJugada() {
+        cambiarPantalla('scr-game'); 
+        actualizarGraficosCampo();
+        document.getElementById('trivia-section').style.display = "flex";
+        document.getElementById('meter-section').style.display = "none";
+        
+        juego.preguntaVigente = bancoPreguntas[Math.floor(Math.random() * bancoPreguntas.length)];
+        
+        const elQuest = document.getElementById('game-question');
+        const elAnsGrid = document.getElementById('game-answers');
+        
+        let prefijoNarrativo = juego.tieneBalon 
+            ? "⚽ [Tu Ofensiva]: Responde bien para elaborar jugada de gol: "
+            : "🛡 [Ataque Rival]: ¡El contrincante avanza! Responde bien para quitarles el balón: ";
+            
+        elQuest.innerText = prefijoNarrativo + "\n\n" + juego.preguntaVigente.p;
+        elAnsGrid.innerHTML = "";
+
+        let opcionesMezcladas = juego.preguntaVigente.o.map((opcion, indiceOriginal) => {
+            return { texto: opcion, esLaCorrecta: (indiceOriginal === juego.preguntaVigente.c) };
+        });
+
+        opcionesMezcladas.sort(() => Math.random() - 0.5);
+
+        opcionesMezcladas.forEach((item) => {
+            const btn = document.createElement('button');
+            btn.className = "answer-btn"; 
+            btn.innerText = item.texto;
+            
+            btn.onclick = () => {
+                document.getElementById('game-answers').classList.add('disabled');
+                const esCorrecto = item.esLaCorrecta;
+
+                if (juego.tieneBalon) {
+                    if (esCorrecto) {
+                        if (juego.posicionBalon < 2) {
+                            Sound.pass(); juego.posicionBalon++; setTimeout(avanzarCronometroFutbol, 600);
+                        } else {
+                            Sound.pass(); activarMecanicaTermometro();
+                        }
+                    } else {
+                        Sound.error(); juego.tieneBalon = false; 
+                        document.getElementById('coach-status-outcome').innerText = "¡BALÓN PERDIDO EN OFENSIVA!";
+                        abrirPizarraCoach();
+                    }
+                } else {
+                    if (esCorrecto) {
+                        Sound.steal(); juego.tieneBalon = true; juego.posicionBalon = 1; 
+                        setTimeout(avanzarCronometroFutbol, 600);
+                    } else {
+                        Sound.error();
+                        if (juego.posicionBalon < 2) {
+                            juego.posicionBalon++;
+                            document.getElementById('coach-status-outcome').innerText = "¡LA DEFENSA CEDIÓ ESPACIO!";
+                            abrirPizarraCoach();
+                        } else {
+                            setTimeout(() => { cambiarPantalla('scr-keeper'); }, 600);
+                        }
+                    }
+                }
+            };
+            elAnsGrid.appendChild(btn);
+        });
+    }
+
+    function activarMecanicaTermometro() {
+        document.getElementById('trivia-section').style.display = "none";
+        document.getElementById('meter-section').style.display = "flex";
+        meterPos = 0; meterDirection = 1; animarTermometro();
+    }
+
+    function animarTermometro() {
+        meterPos += meterSpeed * meterDirection;
+        if (meterPos >= 100) { meterPos = 100; meterDirection = -1; }
+        if (meterPos <= 0) { meterPos = 0; meterDirection = 1; }
+        document.getElementById('meter-pointer').style.left = meterPos + "%";
+        meterAnimId = requestAnimationFrame(animarTermometro);
+    }
+
+    function ejecutarDisparoArco() {
+        cancelAnimationFrame(meterAnimId);
+        const enZonaVerde = (meterPos >= 55 && meterPos <= 80);
+
+        if (enZonaVerde) {
+            juego.golesJugador++; juego.posicionBalon = 0; juego.tieneBalon = false; 
+            actualizarGraficosCampo();
+            mostrarCelebracion('player', "¡ANOTASTE UN GOLAZO!", () => { avanzarCronometroFutbol(); });
+        } else {
+            Sound.error();
+            const elQuest = document.getElementById('game-question');
+            document.getElementById('meter-section').style.display = "none";
+            document.getElementById('trivia-section').style.display = "flex";
+            elQuest.innerText = "💥 ¡EL TIRO PEGÓ EN EL POSTE! Desperdiciaste la oportunidad. Saque de meta rival.";
+            juego.posicionBalon = 0; juego.tieneBalon = false; 
+            actualizarGraficosCampo();
+            setTimeout(avanzarCronometroFutbol, 2500);
+        }
+    }
+
+    function ejecutarAtajada(direccionJugador) {
+        const direccionCpu = Math.floor(Math.random() * 3); 
+        
+        if (direccionJugador === direccionCpu) {
+            Sound.save();
+            juego.posicionBalon = 0; juego.tieneBalon = true; 
+            actualizarGraficosCampo();
+            document.getElementById('coach-status-outcome').innerText = "⚽ ¡ATAJADA ÉPICA DE TU ARQUERO!";
+            abrirPizarraCoach("Evitaste el gol volando de forma espectacular. Revisemos el error táctico de la trivia.");
+        } else {
+            juego.golesCpu++; juego.posicionBalon = 0; juego.tieneBalon = true; 
+            actualizarGraficosCampo();
+            mostrarCelebracion('cpu', "¡GOL DEL OPONENTE!", () => {
+                document.getElementById('coach-status-outcome').innerText = "¡GOL EN CONTRA!";
+                abrirPizarraCoach("El delantero rival anotó. Analicemos la pizarra para corregir la estrategia.");
+            });
+        }
+    }
+
+    function mostrarCelebracion(autor, mensaje, callbackAlTerminar) {
+        Sound.whistle();
+        const wrapper = document.getElementById('main-game-wrapper');
+        const titulo = document.getElementById('cel-title');
+        const subtitulo = document.getElementById('cel-subtitle');
+        const grafico = document.getElementById('cel-graphic');
+        
+        alCerrarCelebracionFn = callbackAlTerminar;
+
+        if (autor === 'player') {
+            if (wrapper) wrapper.classList.add('anim-cel-player');
+            titulo.innerText = "¡GOOOOOOOOL!";
+            titulo.style.color = "var(--green-glow)";
+            subtitulo.innerText = "Tu estrategia y puntería rinden frutos.";
+            grafico.innerText = "🏆🕺🔥";
+        } else {
+            if (wrapper) wrapper.classList.add('anim-cel-cpu');
+            titulo.innerText = "¡GOL RIVAL!";
+            titulo.style.color = "var(--neon-pink)";
+            subtitulo.innerText = "El contrincante festeja en las tribunas.";
+            grafico.innerText = "🤫⚽🥅";
+        }
+
+        document.getElementById('btn-cel-continue').onclick = () => {
+            if (wrapper) wrapper.className = "container"; 
+            alCerrarCelebracionFn();
+        };
+
+        cambiarPantalla('scr-celebration');
+    }
+
+    function abrirPizarraCoach(textoOverride = null) {
+        document.getElementById('coach-correct-ans').innerText = juego.preguntaVigente.o[juego.preguntaVigente.c];
+        document.getElementById('coach-explanation').innerText = textoOverride ? textoOverride + "\n\n" + juego.preguntaVigente.e : juego.preguntaVigente.e;
+        cambiarPantalla('scr-coach');
+    }
+
+    function cerrarPizarraCoach() {
+        avanzarCronometroFutbol();
+    }
+
+    function avanzarCronometroFutbol() {
+        document.getElementById('game-answers').classList.remove('disabled');
+        juego.jugadaActual++;
+
+        const limitePreguntas = partidosTorneo[0].preguntasPorTiempo;
+
+        if (juego.jugadaActual > limitePreguntas) {
+            if (juego.tiempoActual === 1) {
+                abrirPantallaMeta("FIN DEL PRIMER TIEMPO", "Tómate un respiro para resolver la segunda mitad.", "Iniciar 2T");
+            } else {
+                evaluarResultadoPartido();
+            }
+        } else {
+            ejecutarCicloJugada();
+        }
+    }
+
+    function abrirPantallaMeta(titulo, desc, textoBoton) {
+        document.getElementById('meta-title').innerText = titulo;
+        document.getElementById('meta-desc').innerText = desc;
+        document.getElementById('meta-p-score').innerText = juego.golesJugador;
+        document.getElementById('meta-c-score').innerText = juego.golesCpu;
+        document.getElementById('btn-meta-action').innerText = textoBoton;
+        cambiarPantalla('scr-meta');
+    }
+
+    function continuarFaseTorneo() {
+        if (juego.tiempoActual === 1) {
+            juego.tiempoActual = 2; juego.jugadaActual = 1; juego.posicionBalon = 1;
+            ejecutarCicloJugada();
+        } else {
+            // Al terminar el 2T en la demo, redirigimos a la pantalla publicitaria
+            cambiarPantalla('scr-demo-end');
+        }
+    }
+
+    function evaluarResultadoPartido() {
+        // En la versión demo, gane o pierda el usuario al final del partido, se marca como completado y se despliega la pantalla comercial
+        partidosTorneo[0].completado = true;
+        abrirPantallaMeta("¡PARTIDO FINALIZADO!", "Has concluido la experiencia del primer encuentro de prueba.", "Ver Resultados de la Demo");
+    }
+
+    function regresarAlMenuPrincipal() {
+        partidosTorneo[0].completado = false;
+        juego.partidoActualIdx = 0;
+        cambiarPantalla('scr-start');
+    }
+
+    renderizarMapa();
+</script>
+
+</body>
+</html>
